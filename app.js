@@ -385,6 +385,7 @@ const ROADMAP_FLOW_STAGES = [
 
 const state = loadState();
 let activeHotMockScreen = "overview";
+let activeArrivalChoice = "food";
 let currentHotMockModel = null;
 
 const elements = {
@@ -1293,6 +1294,11 @@ function renderHotMock(result) {
 
 function buildHotMockModel(result) {
   const categoryById = new Map(result.categories.map((category) => [category.id, category]));
+  const combinedMinutes = state.minutes.map((minute) => `${minute.title}\n${minute.content}`).join("\n");
+  if (isNavigationAssistProject(combinedMinutes)) {
+    return buildNavigationAssistMockModel(result, categoryById);
+  }
+
   const customer = summarizeServiceNodeForCategory("customer", categoryById, "ターゲット顧客を議論中");
   const value = summarizeServiceNodeForCategory("strategy", categoryById, "提供価値を議論中");
   const core = summarizeServiceNodeForCategory("requirements", categoryById, "主要機能を議論中");
@@ -1320,6 +1326,103 @@ function buildHotMockModel(result) {
   };
 }
 
+function isNavigationAssistProject(text) {
+  return includesAny(text, ["googlemap", "google map", "ナビ", "移動アシスト", "タブレット"])
+    && includesAny(text, ["食べ物", "イベント", "休憩", "カフェ", "移動手段"]);
+}
+
+function buildNavigationAssistMockModel(result, categoryById) {
+  return {
+    variant: "navigation-assist",
+    productName: "DayRoute Assist",
+    customer: summarizeServiceNodeForCategory("customer", categoryById, "外回り・出張・観光で複数地点を回るタブレット利用者"),
+    value: "1日のタスク、移動、到着後の選択肢、金額を1画面で判断できる",
+    core: "時間・要件・予算をもとに、GoogleMap風ルートと移動手段を提示する",
+    kpi: "初回タスク入力完了率、到着後カードクリック率、予算表示の理解度",
+    risk: summarizeServiceNodeForCategory("risk", categoryById, "位置情報、予定、訪問先、金額の扱いは販売版で要保護"),
+    owner: summarizeServiceNodeForCategory("governance", categoryById, "Webホットモックを5/23、タブレット実機確認を5/25まで"),
+    issues: result.issues.slice(0, 4),
+    dayBudget: 8000,
+    transportTotal: 860,
+    optionTotal: 2650,
+    tasks: [
+      {
+        time: "10:00",
+        title: "顧客訪問",
+        place: "丸の内オフィス",
+        requirement: "30分前到着 / 資料確認 / 駐車場",
+        transport: "車 32分",
+        cost: 640,
+        status: "warn"
+      },
+      {
+        time: "12:30",
+        title: "昼食",
+        place: "日本橋ランチ候補",
+        requirement: "1,500円以内 / 待ち15分以内",
+        transport: "徒歩 8分",
+        cost: 0,
+        status: "good"
+      },
+      {
+        time: "14:00",
+        title: "展示会参加",
+        place: "東京国際フォーラム",
+        requirement: "入場料 / 滞在90分 / 混雑回避",
+        transport: "電車 18分",
+        cost: 220,
+        status: "good"
+      },
+      {
+        time: "16:30",
+        title: "休憩・メール確認",
+        place: "電源カフェ",
+        requirement: "電源 / Wi-Fi / 静か",
+        transport: "徒歩 6分",
+        cost: 0,
+        status: "good"
+      }
+    ],
+    routeSegments: [
+      { label: "現在地 → 顧客訪問", method: "車", duration: "32分", cost: 640, note: "30分前到着に合わせて出発" },
+      { label: "顧客訪問 → 昼食", method: "徒歩", duration: "8分", cost: 0, note: "予算内の候補へ誘導" },
+      { label: "昼食 → 展示会", method: "電車", duration: "18分", cost: 220, note: "開始15分前に到着" }
+    ],
+    choices: [
+      {
+        id: "food",
+        label: "食べ物",
+        title: "ランチ定食",
+        detail: "徒歩4分 / 待ち10分 / 予算内",
+        cost: 1200,
+        match: "要件一致 86%"
+      },
+      {
+        id: "event",
+        label: "イベント",
+        title: "地域展示会",
+        detail: "徒歩7分 / 所要45分 / 混雑少なめ",
+        cost: 800,
+        match: "要件一致 78%"
+      },
+      {
+        id: "rest",
+        label: "休憩",
+        title: "電源カフェ",
+        detail: "徒歩3分 / Wi-Fiあり / 静か",
+        cost: 650,
+        match: "要件一致 91%"
+      }
+    ],
+    screens: [
+      { id: "plan", title: "朝の計画", description: "時間・場所・要件を入力" },
+      { id: "route", title: "移動アシスト", description: "地図と移動手段を確認" },
+      { id: "arrival", title: "到着後3択", description: "食べ物/イベント/休憩" },
+      { id: "budget", title: "費用確認", description: "合計金額と残予算" }
+    ]
+  };
+}
+
 function summarizeServiceNodeForCategory(categoryId, categoryById, fallback) {
   const node = SERVICE_BLUEPRINT_NODES.find((item) => item.categoryId === categoryId);
   return summarizeServiceNode(node || { fallback, focus: [] }, categoryById.get(categoryId)) || fallback;
@@ -1341,6 +1444,11 @@ function renderHotMockStage(model) {
     button.classList.toggle("active", button.dataset.screen === activeHotMockScreen);
   });
 
+  if (model.variant === "navigation-assist") {
+    elements.hotMockStage.append(createNavigationAssistScreen(model, activeHotMockScreen));
+    return;
+  }
+
   if (activeHotMockScreen === "action") {
     elements.hotMockStage.append(createMockActionScreen(model));
     return;
@@ -1350,6 +1458,216 @@ function renderHotMockStage(model) {
     return;
   }
   elements.hotMockStage.append(createMockOverviewScreen(model));
+}
+
+function createNavigationAssistScreen(model, screenId) {
+  if (screenId === "route") return createNavigationRouteScreen(model);
+  if (screenId === "arrival") return createNavigationArrivalScreen(model);
+  if (screenId === "budget") return createNavigationBudgetScreen(model);
+  return createNavigationPlanScreen(model);
+}
+
+function createNavigationPlanScreen(model) {
+  const screen = makeElement("div", "mock-screen nav-assist-mock");
+  const main = makeElement("div", "nav-plan-grid");
+
+  const planner = makeElement("section", "tablet-panel");
+  planner.append(
+    createNavigationSectionHead("今日のタスク入力", "時刻・場所・要件・予算を朝にまとめる"),
+    createNavigationTaskTimeline(model)
+  );
+
+  const side = makeElement("aside", "tablet-panel");
+  side.append(
+    createNavigationSectionHead("入力プレビュー", "ホットモックで操作する主要項目"),
+    createNavigationField("出発条件", "9:15出発 / 顧客訪問へ30分前到着"),
+    createNavigationField("移動手段", "車・徒歩・電車・タクシーを候補表示"),
+    createNavigationField("到着後", "食べ物 / イベント / 休憩を比較"),
+    createNavigationCostStrip(model, "compact")
+  );
+
+  main.append(planner, side);
+  screen.append(
+    createNavigationHero("朝の計画", "1日の予定を時間・要件・予算で登録し、移動と到着後の行動まで一気通貫で見る。", "移動アシストへ", "route"),
+    main
+  );
+  return screen;
+}
+
+function createNavigationRouteScreen(model) {
+  const screen = makeElement("div", "mock-screen nav-assist-mock");
+  const routeLayout = makeElement("div", "nav-route-grid");
+  routeLayout.append(createNavigationMap(model), createNavigationRouteCards(model));
+  screen.append(
+    createNavigationHero("移動アシスト", "GoogleMap風のルート上で、次の目的地・移動手段・所要時間・費用を確認する。", "到着しました", "arrival"),
+    createNavigationCostStrip(model),
+    routeLayout
+  );
+  return screen;
+}
+
+function createNavigationArrivalScreen(model) {
+  const screen = makeElement("div", "mock-screen nav-assist-mock");
+  const selected = model.choices.find((choice) => choice.id === activeArrivalChoice) || model.choices[0];
+  activeArrivalChoice = selected.id;
+
+  const detail = makeElement("section", "tablet-panel arrival-detail");
+  detail.append(
+    createNavigationSectionHead(`${selected.label}を選択中`, "到着地点の状況に合わせて即判断"),
+    makeElement("strong", "", selected.title),
+    makeElement("p", "", selected.detail),
+    createNavigationField("概算金額", formatMockYen(selected.cost)),
+    createNavigationField("一致度", selected.match)
+  );
+
+  screen.append(
+    createNavigationHero("到着後3択", "場所についたら、食べ物・イベント・休憩の3カードを比較して次の行動を選ぶ。", "費用を確認", "budget"),
+    createNavigationChoiceCards(model),
+    detail
+  );
+  return screen;
+}
+
+function createNavigationBudgetScreen(model) {
+  const screen = makeElement("div", "mock-screen nav-assist-mock");
+  const selected = model.choices.find((choice) => choice.id === activeArrivalChoice) || model.choices[0];
+  const expectedTotal = model.transportTotal + selected.cost;
+  const remaining = model.dayBudget - expectedTotal;
+
+  const budget = makeElement("section", "tablet-panel budget-board");
+  [
+    ["1日予算", formatMockYen(model.dayBudget), "朝に入力した上限"],
+    ["移動費", formatMockYen(model.transportTotal), "車・電車などの概算"],
+    ["選択中", formatMockYen(selected.cost), selected.title],
+    ["残予算", formatMockYen(remaining), remaining < 1000 ? "残りが少ない" : "予算内で進行"]
+  ].forEach(([label, value, note]) => {
+    const item = makeElement("article", "budget-tile");
+    item.append(makeElement("span", "", label), makeElement("strong", "", value), makeElement("small", "", note));
+    budget.append(item);
+  });
+
+  screen.append(
+    createNavigationHero("費用確認", "移動費、到着後候補、1日の合計見込みを同時に見て、予算超過を防ぐ。", "朝の計画へ戻る", "plan"),
+    budget,
+    createMockFeed("販売版に向けた安全要件", [
+      "APIキーはブラウザに置かず、サーバー側で管理",
+      "位置情報・予定・訪問先・金額は機密情報として扱う",
+      model.risk
+    ])
+  );
+  return screen;
+}
+
+function createNavigationHero(title, description, actionLabel, nextScreen) {
+  const hero = makeElement("div", "nav-hero");
+  const copy = makeElement("div", "");
+  copy.append(makeElement("span", "", "Tablet Hot Mock"), makeElement("h3", "", title), makeElement("p", "", description));
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "mock-primary";
+  button.dataset.next = nextScreen;
+  button.textContent = actionLabel;
+  hero.append(copy, button);
+  return hero;
+}
+
+function createNavigationSectionHead(title, description) {
+  const head = makeElement("header", "tablet-panel-head");
+  head.append(makeElement("h4", "", title), makeElement("p", "", description));
+  return head;
+}
+
+function createNavigationTaskTimeline(model) {
+  const timeline = makeElement("div", "task-timeline");
+  model.tasks.forEach((task) => {
+    const item = makeElement("article", `task-item ${task.status}`);
+    const time = makeElement("time", "", task.time);
+    const body = makeElement("div", "");
+    body.append(
+      makeElement("strong", "", task.title),
+      makeElement("span", "", task.place),
+      makeElement("p", "", task.requirement)
+    );
+    const meta = makeElement("div", "task-meta");
+    meta.append(makeElement("span", "", task.transport), makeElement("span", "", formatMockYen(task.cost)));
+    item.append(time, body, meta);
+    timeline.append(item);
+  });
+  return timeline;
+}
+
+function createNavigationField(label, value) {
+  const field = makeElement("div", "nav-field");
+  field.append(makeElement("span", "", label), makeElement("strong", "", value));
+  return field;
+}
+
+function createNavigationCostStrip(model, modifier = "") {
+  const selected = model.choices.find((choice) => choice.id === activeArrivalChoice) || model.choices[0];
+  const strip = makeElement("div", `cost-strip ${modifier}`.trim());
+  [
+    ["移動費", formatMockYen(model.transportTotal)],
+    ["候補費", formatMockYen(selected.cost)],
+    ["合計見込み", formatMockYen(model.transportTotal + selected.cost)]
+  ].forEach(([label, value]) => {
+    const item = makeElement("div", "");
+    item.append(makeElement("span", "", label), makeElement("strong", "", value));
+    strip.append(item);
+  });
+  return strip;
+}
+
+function createNavigationMap(model) {
+  const panel = makeElement("section", "tablet-panel map-panel");
+  panel.append(createNavigationSectionHead("GoogleMap風ルート", "仮データで現在地から目的地までを可視化"));
+  const map = makeElement("div", "mock-map");
+  ["現在地", "顧客訪問", "昼食", "展示会", "休憩"].forEach((label, index) => {
+    const pin = makeElement("span", `map-pin pin-${index + 1}`, label);
+    map.append(pin);
+  });
+  map.append(makeElement("i", "route-line line-1"), makeElement("i", "route-line line-2"), makeElement("i", "route-line line-3"));
+  panel.append(map);
+  return panel;
+}
+
+function createNavigationRouteCards(model) {
+  const panel = makeElement("section", "tablet-panel");
+  panel.append(createNavigationSectionHead("移動手段", "タスクに合う手段・時間・費用を表示"));
+  const list = makeElement("div", "transport-list");
+  model.routeSegments.forEach((segment) => {
+    const item = makeElement("article", "transport-card");
+    item.append(
+      makeElement("span", "", segment.label),
+      makeElement("strong", "", `${segment.method} / ${segment.duration}`),
+      makeElement("p", "", `${formatMockYen(segment.cost)} - ${segment.note}`)
+    );
+    list.append(item);
+  });
+  panel.append(list);
+  return panel;
+}
+
+function createNavigationChoiceCards(model) {
+  const grid = makeElement("div", "arrival-choice-grid");
+  model.choices.forEach((choice) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `arrival-choice ${choice.id === activeArrivalChoice ? "active" : ""}`;
+    card.dataset.choice = choice.id;
+    card.append(
+      makeElement("span", "", choice.label),
+      makeElement("strong", "", choice.title),
+      makeElement("p", "", choice.detail),
+      makeElement("b", "", formatMockYen(choice.cost)),
+      makeElement("small", "", choice.match)
+    );
+    grid.append(card);
+  });
+  return grid;
+}
+
+function formatMockYen(value) {
+  return `${Number(value || 0).toLocaleString("ja-JP")}円`;
 }
 
 function createMockOverviewScreen(model) {
@@ -1939,24 +2257,29 @@ function addMinute({ title, content, source }, options = {}) {
 
 function addSampleData() {
   if (!state.context.trim()) {
-    state.context = "既存顧客のLTV向上と利益率を重視。短期でMVPを出し、セキュリティと運用負荷は経営会議で必ず確認する。";
+    state.context = "まずは個人利用で価値検証し、タブレット横向きの見やすさ、位置情報の安全性、外部API料金、短期で動くホットモックを重視する。販売版では認証、暗号化、削除機能、APIキー保護を必須にする。";
   }
 
   const samples = [
     {
-      title: "決済機能 要件定義MTG",
-      content: "目的: 既存顧客の契約更新率を上げるため、請求から決済までの手戻りを減らす。ターゲットは月次請求を行う中堅企業の経理担当。MVPはカード決済と請求書PDF発行に限定し、口座振替は対象外。決定事項: v1ではStripe連携を採用。担当はPdM田中、技術調査は5/20まで。課題: 返金フローと権限設計は要確認。KPIは決済完了率と請求処理時間の短縮。"
+      title: "DayRoute Assist 企画キックオフ",
+      content: "目的: GoogleMapのナビをタブレットで使いながら、一日のタスクを時間と要件に沿って整理し、移動中と到着後の行動選択まで支援するサービス企画の方向性を確認する。想定ユーザーは出張中の営業担当、家族旅行や観光で複数地点を回るユーザー、訪問業務など時間制約のある移動者。初期スコープは1日のタスクを時間順に入力し、場所、開始時刻、終了時刻、優先度、要件、予算を登録すること。GoogleMapベースで移動ルートを表示し、徒歩、車、電車、タクシーなどの移動手段、移動時間、費用を表示する。場所につくと食べ物、イベント、休憩の3つの選択肢を提示し、所要時間と費用目安を表示する。未定: GoogleMap APIの利用料金、到着判定、候補データ取得元、位置情報の保存範囲。KPIはタスク登録完了率、到着後の選択肢クリック率、移動遅延時の予定変更成功率。"
     },
     {
-      title: "リリース準備MTG",
-      content: "リリースは6月末のβ公開を目標。営業は既存顧客10社に先行案内し、CSがオンボーディング資料とFAQを準備する。セキュリティ観点では権限、監査ログ、個人情報の保存期間を法務に確認する。未定: 障害時の復旧手順と問い合わせ一次対応の責任者。改善サイクルは週次レビューで利用率と問い合わせ件数を見る。"
+      title: "DayRoute Assist 要件定義",
+      content: "ユーザーシナリオ: 朝9:00にタブレットを開き、今日のタスクを入力する。10:00 顧客訪問、要件は30分前到着、資料確認、駐車場が必要。12:30 昼食、予算1,500円以内、15分以内に入れる店。14:00 展示会参加、入場料、滞在90分、混雑を避ける。16:30 休憩とメール確認、電源、Wi-Fi、静かなカフェ。画面構成は、今日のタスク入力画面、ルート・移動アシスト画面、到着後アクション画面。到着後は食べ物、イベント、休憩の3択を表示する。食べ物はランチ定食1,200円、徒歩4分、待ち10分。イベントは地域展示会800円、徒歩7分、所要45分。休憩はカフェ650円、徒歩3分、電源あり、Wi-Fiあり。費用表示は移動費、候補費、1日の合計見込み金額を分けて表示する。MVPでは到着判定は到着しましたボタンによる手動判定とする。"
+    },
+    {
+      title: "DayRoute Assist ホットモック・リリース準備",
+      content: "プロダクト名案: DayRoute Assist。タブレット上で1日の予定、移動、到着後の選択肢、費用をまとめて判断できる移動アシストサービス。ホットモックは朝の計画、移動中、到着後の3画面で作る。朝の計画では時刻、場所、要件、移動手段の希望、予算、滞在時間を入力する。移動アシストではGoogleMap風の地図、ルート線、現在地、次の目的地、所要時間、移動手段、移動費を表示する。到着後アクションでは到着ボタンを押すと、食べ物、イベント、休憩の3カードを表示し、各カードには名称、距離、所要時間、金額、要件一致度を表示する。2026年5月23日までに画面構成、仮データ、主要導線を実装する。2026年5月25日までにタブレット実機で表示確認する。2026年5月30日にMVP判定を行う。セキュリティ要件: GitHub Pages版では議事録や予定情報をサーバーへ送らない。販売版ではログイン、権限管理、HTTPS、保存データ暗号化、アクセスログ、削除機能を必須にする。外部API連携時はAPIキーをブラウザへ直接置かない。"
     }
   ];
 
-  samples.forEach((sample) => addMinute({ ...sample, source: "sample" }));
+  samples.forEach((sample) => addMinute({ ...sample, source: "sample-dayroute" }, { scrollToResults: false }));
   elements.contextText.value = state.context;
   saveState();
   render();
+  scrollToResultsOnMobile();
 }
 
 async function handleFiles(files) {
@@ -2051,6 +2374,15 @@ elements.hotMockNav.addEventListener("click", (event) => {
 });
 
 elements.hotMockStage.addEventListener("click", (event) => {
+  const choice = event.target.closest("button[data-choice]");
+  if (choice) {
+    activeArrivalChoice = choice.dataset.choice;
+    if (currentHotMockModel) {
+      renderHotMockStage(currentHotMockModel);
+    }
+    return;
+  }
+
   const button = event.target.closest("button[data-next]");
   if (!button) return;
   activeHotMockScreen = button.dataset.next;
