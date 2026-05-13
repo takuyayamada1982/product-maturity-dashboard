@@ -1,0 +1,12 @@
+{
+  "name": "product-maturity-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Meeting minutes based product maturity dashboard.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

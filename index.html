@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Product Maturity Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Minutes Intelligence</p>
+          <h1>Product Maturity Dashboard</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-button ghost" id="sampleButton" type="button" aria-label="サンプル議事録を追加" title="サンプル議事録を追加">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+          </button>
+          <button class="icon-button danger" id="resetButton" type="button" aria-label="データをリセット" title="データをリセット">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M7 10v9h10v-9"></path></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="dashboard-layout">
+        <aside class="control-rail" aria-label="入力">
+          <section class="panel">
+            <div class="panel-heading">
+              <span class="panel-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 21h14"></path></svg>
+              </span>
+              <h2>議事録</h2>
+            </div>
+            <label class="dropzone" id="dropzone" for="fileInput">
+              <input id="fileInput" type="file" accept=".txt,.md,.markdown,.csv,.json,.log,.text,text/plain,text/markdown,text/csv,application/json" multiple>
+              <span class="dropzone-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M12 12v6M9 15h6"></path></svg>
+              </span>
+              <span>ファイルを選択</span>
+              <small>スマホのファイル / txt / md / csv / json</small>
+            </label>
+            <p class="mobile-hint">スマホのメモから共有・保存した議事録ファイルを選択、または本文へ貼り付けて追加できます。</p>
+            <div class="phone-access" id="phoneAccess" hidden>
+              <span>スマホで開くURL</span>
+              <div class="phone-access-links" id="phoneAccessLinks"></div>
+              <small>同じWi-Fiのスマホで開くと、その端末から議事録をUPできます。</small>
+            </div>
+            <div class="field-stack">
+              <label for="minuteTitle">タイトル</label>
+              <input id="minuteTitle" type="text" placeholder="例: 決済機能 要件定義MTG">
+            </div>
+            <div class="field-stack">
+              <label for="minuteText">本文</label>
+              <textarea id="minuteText" rows="8" placeholder="議事録テキストを貼り付け"></textarea>
+            </div>
+            <button class="primary-action" id="addTextButton" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+              追加
+            </button>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <span class="panel-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-1.5z"></path><path d="M8 7h6M8 11h8M8 15h5"></path></svg>
+              </span>
+              <h2>判断基準</h2>
+            </div>
+            <div class="field-stack">
+              <label for="contextText">経営コンテキスト</label>
+              <textarea id="contextText" rows="8" placeholder="例: 既存顧客のLTV、利益率、セキュリティ、短期リリースを重視。新規開発は運用負荷を増やさない。"></textarea>
+            </div>
+            <button class="secondary-action" id="saveContextButton" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8M7 3v5h8"></path></svg>
+              保存
+            </button>
+            <div class="context-chips" id="contextChips" aria-live="polite"></div>
+          </section>
+        </aside>
+
+        <section class="workspace">
+          <section class="panel overview-panel" id="overviewPanel" aria-label="全体サマリー">
+            <div class="panel-heading panel-heading-wide">
+              <div>
+                <p class="eyebrow">Overview</p>
+                <h2>まず見るべき全体像</h2>
+              </div>
+              <div class="threshold-legend" aria-label="色分け">
+                <span><i class="tier-dot tier-critical"></i>0-29%</span>
+                <span><i class="tier-dot tier-risk"></i>30-49%</span>
+                <span><i class="tier-dot tier-progress"></i>50-69%</span>
+                <span><i class="tier-dot tier-strong"></i>70%+</span>
+              </div>
+            </div>
+
+            <div class="overview-layout">
+              <div class="overview-main">
+                <article class="overview-score-card">
+                  <span>総合完成度</span>
+                  <strong id="overallScore">0%</strong>
+                  <small id="spectrumTier">未評価</small>
+                  <div class="mini-meter"><i id="overallMeter"></i></div>
+                </article>
+
+                <div class="overview-kpis">
+                  <article>
+                    <span>議事録</span>
+                    <strong id="minutesCount">0</strong>
+                    <small id="latestDate">未追加</small>
+                  </article>
+                  <article>
+                    <span>リリースまで</span>
+                    <strong id="daysToRelease">-</strong>
+                    <small id="releaseTarget">未定</small>
+                  </article>
+                  <article>
+                    <span>未議論</span>
+                    <strong id="missingCount">0</strong>
+                    <small id="highPriorityCount">重点 0</small>
+                  </article>
+                  <article>
+                    <span>要判断</span>
+                    <strong id="decisionCount">0</strong>
+                    <small>保留・未定・要確認</small>
+                  </article>
+                </div>
+              </div>
+
+              <div class="overview-focus">
+                <div class="spectrum-score compact-score">
+                  <span>準備進行度</span>
+                  <strong id="roadmapProgress">0%</strong>
+                  <small id="spectrumScore">0%</small>
+                  <div class="mini-meter"><i id="roadmapProgressMeter"></i></div>
+                </div>
+                <div class="spectrum-chart" id="maturitySpectrum" role="img" aria-label="カテゴリ別完成度スペクトラム"></div>
+              </div>
+
+              <div class="overview-weakness">
+                <h3>弱い領域</h3>
+                <div class="weakness-grid" id="weaknessGrid"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel roadmap-panel" aria-label="リリースロードマップ">
+            <div class="panel-heading panel-heading-wide">
+              <div>
+                <p class="eyebrow">Release Roadmap</p>
+                <h2>次に見るリリース工程</h2>
+              </div>
+              <span class="history-count" id="roadmapSummary">未評価</span>
+            </div>
+            <div class="roadmap-section-heading">
+              <h3>工程表</h3>
+              <span>何をいつまでに終えないと後続が詰まるか</span>
+            </div>
+            <div class="roadmap-flow" id="roadmapFlow"></div>
+            <details class="inline-detail">
+              <summary>マイルストーンを見る</summary>
+              <div class="roadmap-timeline" id="roadmapTimeline"></div>
+            </details>
+          </section>
+
+          <section class="panel service-visual-panel" aria-label="サービス構成ビュー">
+            <div class="panel-heading panel-heading-wide">
+              <div>
+                <p class="eyebrow">Service Blueprint</p>
+                <h2>組み上がっているサービス像</h2>
+              </div>
+              <span class="history-count" id="serviceSummary">未評価</span>
+            </div>
+            <div class="service-blueprint" id="serviceBlueprint"></div>
+          </section>
+
+          <section class="panel hotmock-panel" aria-label="Webホットモック">
+            <div class="panel-heading panel-heading-wide">
+              <div>
+                <p class="eyebrow">Web Hot Mock</p>
+                <h2>議事録から作る画面イメージ</h2>
+              </div>
+              <span class="history-count" id="hotMockSummary">未評価</span>
+            </div>
+            <div class="hotmock-layout">
+              <nav class="hotmock-nav" id="hotMockNav" aria-label="モック画面切替"></nav>
+              <div class="mock-browser" aria-live="polite">
+                <div class="mock-browser-bar">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <strong id="hotMockProductName">Product Mock</strong>
+                </div>
+                <div class="hotmock-stage" id="hotMockStage"></div>
+              </div>
+            </div>
+          </section>
+
+          <details class="panel collapsible-panel maturity-panel">
+            <summary>
+              <span>
+                <small>Portfolio View</small>
+                カテゴリ別詳細
+              </span>
+              <b>評価基準ごとの根拠を見る</b>
+            </summary>
+            <div class="collapsible-content">
+              <div class="panel-heading panel-heading-wide">
+                <div>
+                  <p class="eyebrow">Portfolio View</p>
+                  <h2>カテゴリ別評価</h2>
+                </div>
+                <div class="view-toggle" role="tablist" aria-label="表示切替">
+                  <button type="button" class="active" data-view="cards">カード</button>
+                  <button type="button" data-view="matrix">一覧</button>
+                </div>
+              </div>
+              <div class="category-grid" id="categoryGrid"></div>
+              <div class="category-table-wrap hidden" id="categoryTableWrap">
+                <table class="category-table">
+                  <thead>
+                    <tr>
+                      <th>カテゴリ</th>
+                      <th>完成度</th>
+                      <th>状態</th>
+                      <th>未議論</th>
+                      <th>次の論点</th>
+                    </tr>
+                  </thead>
+                  <tbody id="categoryTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <section class="evidence-stack">
+            <div class="two-column">
+              <section class="panel">
+                <div class="panel-heading">
+                  <span class="panel-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-7"></path></svg>
+                  </span>
+                  <h2>完成度推移</h2>
+                </div>
+                <div class="trend-chart" id="trendChart" aria-label="完成度推移"></div>
+              </section>
+
+              <section class="panel">
+                <div class="panel-heading">
+                  <span class="panel-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01"></path><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path></svg>
+                  </span>
+                  <h2>論点キュー</h2>
+                </div>
+                <div class="issue-list" id="issueList"></div>
+              </section>
+            </div>
+
+            <details class="panel collapsible-panel">
+              <summary>
+                <span>
+                  <small>Evidence</small>
+                  議事録履歴
+                </span>
+                <b id="historyCount">0件</b>
+              </summary>
+              <div class="collapsible-content">
+                <div class="minutes-list" id="minutesList"></div>
+              </div>
+            </details>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <template id="emptyStateTemplate">
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"></path></svg>
+        <p>まだ議事録がありません</p>
+      </div>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
